@@ -1,0 +1,10 @@
+# OBS countdown served same-origin on hoopslive.ch (imported inside the
+# hoopslive.ch site block of the edge Caddy). Installed by:
+#   /opt/edge/bin/apply-caddy-file.sh routes deploy/caddy/crimsons-obs.caddy crimsons-obs.caddy
+@crimsons_obs_sse path /api/hoopslive/obs/countdown/stream
+handle /api/hoopslive/obs/* {
+	header @crimsons_obs_sse X-Accel-Buffering "no"
+	reverse_proxy crimson-store:3000 {
+		flush_interval -1
+	}
+}
