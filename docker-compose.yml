@@ -20,9 +20,9 @@ services:
       - HOOPSLIVE_OBS_CORS_ORIGIN=${HOOPSLIVE_OBS_CORS_ORIGIN:-}
       - HOOPSLIVE_OBS_IP_ALLOWLIST=${HOOPSLIVE_OBS_IP_ALLOWLIST:-}
     networks:
-      - hoopslive-net
+      - edge
 
 networks:
-  hoopslive-net:
+  # Shared network of the edge Caddy (/opt/edge), created once on the VPS.
+  edge:
     external: true
-    name: hoopslive-slim_hoopslive-slim

@@ -1,0 +1,20 @@
+# store.hoopslive.ch -> crimson-store. Installed in the edge Caddy by:
+#   /opt/edge/bin/apply-caddy-file.sh sites deploy/caddy/store.caddy store.caddy
+http://store.{$DOMAIN}, https://store.{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@public_frames_store {
+		not path /hl-obs*
+	}
+	header @public_frames_store X-Frame-Options DENY
+
+	handle {
+		reverse_proxy crimson-store:3000
+	}
+}
