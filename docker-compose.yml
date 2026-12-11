@@ -21,8 +21,13 @@ services:
       - HOOPSLIVE_OBS_IP_ALLOWLIST=${HOOPSLIVE_OBS_IP_ALLOWLIST:-}
     networks:
       - edge
+      # Postgres (crimsons database) for the desktop auth API.
+      - db-network
 
 networks:
   # Shared network of the edge Caddy (/opt/edge), created once on the VPS.
   edge:
+    external: true
+  # Shared network of the VPS Postgres container, created outside this project.
+  db-network:
     external: true
