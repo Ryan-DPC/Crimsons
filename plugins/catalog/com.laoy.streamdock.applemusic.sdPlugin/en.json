@@ -1,0 +1,57 @@
+{
+  "Description": "Apple Music controls via Cider",
+  "Name": "Apple Music (Cider)",
+  "Category": "Apple Music",
+  "com.laoy.streamdock.applemusic.playpause": {
+    "Name": "Play / Pause",
+    "Tooltip": "Toggle play/pause in Cider"
+  },
+  "com.laoy.streamdock.applemusic.previous": {
+    "Name": "Previous",
+    "Tooltip": "Previous track"
+  },
+  "com.laoy.streamdock.applemusic.next": {
+    "Name": "Next",
+    "Tooltip": "Next track"
+  },
+  "com.laoy.streamdock.applemusic.volumeup": {
+    "Name": "Volume Up",
+    "Tooltip": "Increase volume"
+  },
+  "com.laoy.streamdock.applemusic.volumedown": {
+    "Name": "Volume Down",
+    "Tooltip": "Decrease volume"
+  },
+  "com.laoy.streamdock.applemusic.shuffle": {
+    "Name": "Shuffle",
+    "Tooltip": "Toggle shuffle"
+  },
+  "com.laoy.streamdock.applemusic.repeat": {
+    "Name": "Repeat",
+    "Tooltip": "Cycle repeat"
+  },
+  "com.laoy.streamdock.applemusic.songinfo": {
+    "Name": "Now Playing",
+    "Tooltip": "Current track"
+  },
+  "com.laoy.streamdock.applemusic.playplaylist": {
+    "Name": "Play Playlist",
+    "Tooltip": "Launch a playlist (keeps its name on the key; ▶ while playing — not Now Playing)"
+  },
+  "com.laoy.streamdock.applemusic.playlistbrowse": {
+    "Name": "Playlist Browser (Knob)",
+    "Tooltip": "Scroll playlists — press to play"
+  },
+  "com.laoy.streamdock.applemusic.playlistview": {
+    "Name": "Playlist Preview",
+    "Tooltip": "Shows selected playlist cover — press to play"
+  },
+  "com.laoy.streamdock.applemusic.upnext": {
+    "Name": "Up Next",
+    "Tooltip": "Shows next track in queue (Cover + Title)"
+  },
+  "com.laoy.streamdock.applemusic.playlistcarousel": {
+    "Name": "Playlist Carousel",
+    "Tooltip": "Auto-cycles through your playlists every 15s (Cover + Title)"
+  }
+}

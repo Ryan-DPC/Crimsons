@@ -1,0 +1,84 @@
+{
+  "Actions": [
+    {
+      "Icon": "static/icon/twitch_chat.png",
+      "Name": "Message Chat",
+      "States": [
+        {
+          "Image": "static/icon/twitch_chat.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": true,
+      "UUID": "com.laoy.streamdock.twitch.chat",
+      "Tooltip": "Envoyer un message prédéfini dans votre chat Twitch",
+      "Context": "GLOBAL",
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Icon": "static/icon/twitch_ad.png",
+      "Name": "Lancer Publicité (30s)",
+      "States": [
+        {
+          "Image": "static/icon/twitch_ad.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": true,
+      "UUID": "com.laoy.streamdock.twitch.ad",
+      "Tooltip": "Lancer une pause publicitaire de 30 secondes",
+      "Context": "GLOBAL",
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Icon": "static/icon/twitch_viewers.png",
+      "Name": "Compteur Viewers",
+      "States": [
+        {
+          "Image": "static/icon/twitch_viewers.png",
+          "Title": "0",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": true,
+      "UUID": "com.laoy.streamdock.twitch.viewers",
+      "Tooltip": "Afficher le nombre de spectateurs en direct sur votre chaîne",
+      "Context": "GLOBAL",
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ]
+    }
+  ],
+  "Author": "Laoy",
+  "Description": "Actions créateur et modération Twitch pour StreamDock",
+  "Icon": "static/icon/twitch_chat.png",
+  "Name": "Twitch",
+  "Category": "Twitch",
+  "CategoryIcon": "static/icon/twitch_chat.png",
+  "Version": "3.1.2",
+  "SDKVersion": 2,
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "2.0.0"
+  },
+  "CodePath": "index.html"
+}

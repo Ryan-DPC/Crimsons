@@ -1,0 +1,89 @@
+{
+  "Description": "Contrôles Apple Music via Cider",
+  "Name": "Apple Music (Cider)",
+  "Category": "Apple Music",
+  "com.laoy.streamdock.applemusic.playpause": {
+    "Name": "Lecture / Pause",
+    "Tooltip": "Basculer lecture/pause dans Cider"
+  },
+  "com.laoy.streamdock.applemusic.previous": {
+    "Name": "Précédent",
+    "Tooltip": "Piste précédente"
+  },
+  "com.laoy.streamdock.applemusic.next": {
+    "Name": "Suivant",
+    "Tooltip": "Piste suivante"
+  },
+  "com.laoy.streamdock.applemusic.volumeup": {
+    "Name": "Volume +",
+    "Tooltip": "Augmenter le volume"
+  },
+  "com.laoy.streamdock.applemusic.volumedown": {
+    "Name": "Volume -",
+    "Tooltip": "Baisser le volume"
+  },
+  "com.laoy.streamdock.applemusic.shuffle": {
+    "Name": "Aléatoire",
+    "Tooltip": "Basculer le mode aléatoire"
+  },
+  "com.laoy.streamdock.applemusic.repeat": {
+    "Name": "Répéter",
+    "Tooltip": "Changer le mode répétition"
+  },
+  "com.laoy.streamdock.applemusic.songinfo": {
+    "Name": "En cours (Now Playing)",
+    "Tooltip": "Piste en cours (Titre + Artiste + Pochette)"
+  },
+  "com.laoy.streamdock.applemusic.love": {
+    "Name": "Favori / Love",
+    "Tooltip": "Ajouter/retirer des morceaux préférés"
+  },
+  "com.laoy.streamdock.applemusic.addtolibrary": {
+    "Name": "Ajouter à la bibliothèque",
+    "Tooltip": "Ajouter le morceau en cours à la bibliothèque Apple Music"
+  },
+  "com.laoy.streamdock.applemusic.seekforward": {
+    "Name": "Avancer +15s",
+    "Tooltip": "Avancer de 15 secondes dans la piste"
+  },
+  "com.laoy.streamdock.applemusic.seekbackward": {
+    "Name": "Reculer -15s",
+    "Tooltip": "Reculer de 15 secondes dans la piste"
+  },
+  "com.laoy.streamdock.applemusic.clearqueue": {
+    "Name": "Vider la file d'attente",
+    "Tooltip": "Vider la liste de lecture Apple Music"
+  },
+  "com.laoy.streamdock.applemusic.playplaylist": {
+    "Name": "Lancer une playlist",
+    "Tooltip": "Lance une playlist configurée"
+  },
+  "com.laoy.streamdock.applemusic.playlistbrowse": {
+    "Name": "Parcourir playlists (Molette)",
+    "Tooltip": "Faire défiler les playlists (tourner) et lancer (appuyer)"
+  },
+  "com.laoy.streamdock.applemusic.playlistview": {
+    "Name": "Aperçu playlist",
+    "Tooltip": "Affiche la playlist sélectionnée par la molette"
+  },
+  "com.laoy.streamdock.applemusic.volumecontrol": {
+    "Name": "Volume (Molette)",
+    "Tooltip": "Ajuster le volume (tourner) et couper le son (appuyer)"
+  },
+  "com.laoy.streamdock.applemusic.previousornext": {
+    "Name": "Précédent / Suivant (Molette)",
+    "Tooltip": "Piste suivante/précédente (tourner) et Play/Pause (appuyer)"
+  },
+  "com.laoy.streamdock.applemusic.seekcontrol": {
+    "Name": "Timeline / Seek (Molette)",
+    "Tooltip": "Avancer / Reculer dans le morceau (tourner) et Play/Pause (appuyer)"
+  },
+  "com.laoy.streamdock.applemusic.upnext": {
+    "Name": "À suivre (Piste suivante)",
+    "Tooltip": "Affiche le prochain morceau en file d'attente (Pochette + Titre)"
+  },
+  "com.laoy.streamdock.applemusic.playlistcarousel": {
+    "Name": "Carrousel Playlists (Défilement 15s)",
+    "Tooltip": "Fait défiler automatiquement vos playlists toutes les 15 secondes (Pochette + Titre)"
+  }
+}

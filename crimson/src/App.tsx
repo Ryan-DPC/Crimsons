@@ -8,18 +8,22 @@ import HomeTab from './components/home/HomeTab';
 import LobbyTab from './components/lobby/LobbyTab';
 import HistoryTab from './components/history/HistoryTab';
 import SettingsTab from './components/settings/SettingsTab';
+import ProfileTab from './components/profile/ProfileTab';
 import DebugTab from './components/debug/DebugTab';
+import UpdateOverlay from './components/common/UpdateOverlay';
 import { useAuth } from './contexts/AuthContext';
 import LoginScreen from './components/auth/LoginScreen';
 import logoRed from './assets/logos/logo_red_transparent.png';
+import logoMark from './assets/logos/logo_mark_only.png';
 import OnboardingModal from './components/common/OnboardingModal';
+import TitlebarMenus from './components/common/TitlebarMenus';
+import NotificationPanel, { type NotificationItem } from './components/common/NotificationPanel';
 
 // Icons
 import { 
-  Home, Swords, 
   ShieldAlert, Cpu, 
   Activity, Download, X,
-  Bell, Menu, User
+  Bell
 } from 'lucide-react';
 
 function App() {
@@ -27,23 +31,164 @@ function App() {
     tab, setTab, 
     rank, appData, updateSetting,
     updateStatus, updateProgress, availableVersion, installUpdate,
-    serverConnected, lolConnected,
+    lolConnected, serverConnected,
     sum, v,
     loginSpotify, spotifyConnected,
   } = useLCU();
 
-  const { session, loading } = useAuth();
+  const { session, user, loading } = useAuth();
+  const isLolEnabled = appData?.plugins?.leagueOfLegends ?? false;
+
+  useEffect(() => {
+    if (!isLolEnabled && (tab === 'league' || tab === 'lobby' || tab === 'history')) {
+      setTab('home');
+    }
+  }, [isLolEnabled, tab, setTab]);
 
   const [appVersion, setAppVersion] = useState<string>('1.1.0');
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const [showUpdateNotif, setShowUpdateNotif] = useState(true);
+
+  useEffect(() => {
+    if (availableVersion) {
+      setShowUpdateNotif(true);
+    }
+  }, [availableVersion]);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('crimsons_dismissed_notifs') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('crimsons_read_notifs') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  const [cachedGameProfile, setCachedGameProfile] = useState<{
+    plugin: string;
+    username: string;
+    avatarUrl: string;
+  } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('crimsons_saved_game_profile') || 'null');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (isLolEnabled && sum && v) {
+      const username = sum.gameName
+        ? (sum.tagLine ? `${sum.gameName}#${sum.tagLine}` : sum.gameName)
+        : (sum.displayName || '');
+      const avatarUrl = `https://ddragon.leagueoflegends.com/cdn/${v}/img/profileicon/${sum.profileIconId}.png`;
+      const profile = { plugin: 'League of Legends', username, avatarUrl };
+      setCachedGameProfile(profile);
+      try {
+        localStorage.setItem('crimsons_saved_game_profile', JSON.stringify(profile));
+      } catch {}
+    }
+  }, [isLolEnabled, sum, v]);
+
+  const activeAvatarUrl = isLolEnabled
+    ? (sum && v
+        ? `https://ddragon.leagueoflegends.com/cdn/${v}/img/profileicon/${sum.profileIconId}.png`
+        : cachedGameProfile?.plugin === 'League of Legends' ? cachedGameProfile.avatarUrl : null)
+    : null;
+
+  const allNotifications: NotificationItem[] = [
+    ...(availableVersion ? [{
+      id: `update-${availableVersion}`,
+      type: 'update' as const,
+      title: `Mise à jour v${availableVersion}`,
+      message: 'Une nouvelle version de Crimsons est disponible et prête à être installée.',
+      timestamp: 'Récent',
+      read: readNotifIds.includes(`update-${availableVersion}`),
+      action: {
+        label: 'Installer',
+        onClick: () => installUpdate(),
+      },
+    }] : []),
+    ...(!serverConnected ? [{
+      id: 'server-offline',
+      type: 'warning' as const,
+      title: 'Moteur Phantom hors-ligne',
+      message: 'Le serveur local (port 40510) ne répond pas. Vérifiez son exécution.',
+      timestamp: 'Système',
+      read: readNotifIds.includes('server-offline'),
+      action: {
+        label: 'Paramètres',
+        onClick: () => setTab('settings'),
+      },
+    }] : []),
+    ...(isLolEnabled && lolConnected && sum ? [{
+      id: 'lol-connected',
+      type: 'success' as const,
+      title: 'League Client connecté',
+      message: `Invocateur ${sum.displayName || sum.gameName} synchronisé. Détection de lobby active.`,
+      timestamp: 'En jeu',
+      read: readNotifIds.includes('lol-connected'),
+      action: {
+        label: 'Lobby',
+        onClick: () => setTab('lobby'),
+      },
+    }] : []),
+    ...(spotifyConnected ? [{
+      id: 'spotify-connected',
+      type: 'success' as const,
+      title: 'Spotify connecté',
+      message: 'Contrôles de lecture et affichage des médias synchronisés.',
+      timestamp: 'Multimédia',
+      read: readNotifIds.includes('spotify-connected'),
+    }] : []),
+  ];
+
+  const activeNotifications = allNotifications.filter(n => !dismissedNotifIds.includes(n.id));
+  const hasUnread = activeNotifications.some(n => !n.read);
+
+  const handleDismissNotif = (id: string) => {
+    setDismissedNotifIds(prev => {
+      const next = [...prev, id];
+      try { localStorage.setItem('crimsons_dismissed_notifs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const handleMarkAllRead = () => {
+    const allIds = activeNotifications.map(n => n.id);
+    setReadNotifIds(prev => {
+      const next = Array.from(new Set([...prev, ...allIds]));
+      try { localStorage.setItem('crimsons_read_notifs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const handleClearAllNotifs = () => {
+    const allIds = activeNotifications.map(n => n.id);
+    setDismissedNotifIds(prev => {
+      const next = Array.from(new Set([...prev, ...allIds]));
+      try { localStorage.setItem('crimsons_dismissed_notifs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!appData) return;
 
+    let browserFinished = false;
+    try {
+      browserFinished = localStorage.getItem('crimsons_first_launch_finished') === '1';
+    } catch { /* ignore */ }
+
     // Already finished — never re-open full welcome.
-    if (appData.firstLaunchFinished === true) {
+    if (appData.firstLaunchFinished === true || browserFinished) {
       setShowOnboarding(false);
       return;
     }
@@ -137,80 +282,115 @@ function App() {
 
   return (
     <div className={`flex flex-col h-screen bg-[#050505] text-white selection:bg-red-500/30 font-sans overflow-hidden ${appData?.darkGlassMode ? 'dark-glass' : ''} ${appData?.reducedAnimations ? 'reduced-animations' : ''}`}>
-      {/* Top Navigation Bar / Window Draggable Region */}
-      <header data-tauri-drag-region className="flex items-center justify-between px-4 py-2.5 bg-[#050505] border-b border-white/5 z-50 select-none gap-2">
-        {/* LEFT: Logo & Notifications */}
-        <div data-tauri-drag-region className="flex items-center gap-4 shrink-0">
-          <div data-tauri-drag-region className="flex items-center gap-3">
-            <div data-tauri-drag-region className="relative group pointer-events-none">
-              <div className="relative w-8 h-8 flex items-center justify-center rounded-full border border-white/10 overflow-hidden bg-black/20">
-                <img src={logoRed} className="w-full h-full object-cover scale-[1.35]" alt="CRIMSONS" />
-              </div>
+      {/* Desktop titlebar: Logo | File View Help  ……  avatar · bell · window controls */}
+      <header className="flex items-center justify-between px-3 py-1.5 bg-[#050505] border-b border-white/5 z-50 select-none gap-2">
+        {/* LEFT: brand mark + classic desktop menus */}
+        <div className="flex items-center gap-2 shrink-0 no-drag">
+          <button
+            type="button"
+            onClick={() => setTab('home')}
+            className="flex items-center hover:opacity-90 transition-opacity no-drag"
+            title="Hub"
+          >
+            <div className="relative w-7 h-7 flex items-center justify-center rounded-full border border-white/10 overflow-hidden bg-black/20">
+              <img src={logoMark} className="w-full h-full object-contain p-0.5" alt="CRIMSONS" />
             </div>
-            <div data-tauri-drag-region className="pointer-events-none">
-              <h1 className="text-xs font-black tracking-[0.2em] text-white/90 uppercase leading-tight">CRIMSONS</h1>
-              <div className="flex items-center gap-2 text-[9px] font-bold tracking-wider mt-0.5">
-                <div className="flex items-center gap-1">
-                  <span className={`w-1.5 h-1.5 rounded-full ${serverConnected ? 'bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]' : 'bg-red-500'}`} />
-                  <span className={serverConnected ? 'text-white/50' : 'text-red-500/60'}>SERVER</span>
-                </div>
-                <span className="text-white/10">·</span>
-                <div className="flex items-center gap-1">
-                  <span className={`w-1.5 h-1.5 rounded-full ${lolConnected ? 'bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)] animate-pulse' : 'bg-red-500'}`} />
-                  <span className={lolConnected ? 'text-white/50' : 'text-red-500/60'}>LEAGUE</span>
-                </div>
-              </div>
+          </button>
+          <div className="w-px h-4 bg-white/10 mx-0.5" />
+          <TitlebarMenus
+            appVersion={appVersion}
+            onOpenSettings={() => setTab('settings')}
+            onOpenProfile={() => setTab('profile')}
+            onQuit={() => handleWindowCommand('close')}
+          />
+          {isLolEnabled && (
+            <div className="hidden sm:flex items-center gap-1 text-[9px] font-bold tracking-wider ml-2 pl-2 border-l border-white/10">
+              <span className={`w-1.5 h-1.5 rounded-full ${lolConnected ? 'bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)] animate-pulse' : 'bg-red-500'}`} />
+              <span className={lolConnected ? 'text-white/40' : 'text-red-500/60'}>LEAGUE</span>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* CENTER: Navigation Tabs */}
-        <nav className="flex items-center bg-white/5 p-1 rounded-xl border border-white/5">
-          <button onClick={() => setTab('home')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 ${tab === 'home' ? 'bg-white/10 text-white shadow-lg shadow-black/50' : 'text-white/40 hover:text-white/70'}`}>
-            <Home className="w-3.5 h-3.5" /> HOME
-          </button>
-          <button onClick={() => setTab('league')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 ${tab === 'league' || tab === 'lobby' ? 'bg-white/10 text-white shadow-lg shadow-black/50' : 'text-white/40 hover:text-white/70'}`}>
-            <Swords className="w-3.5 h-3.5" /> GAME
-          </button>
-          <button onClick={() => setTab('history')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 ${tab === 'history' ? 'bg-white/10 text-white shadow-lg shadow-black/50' : 'text-white/40 hover:text-white/70'}`}>
-            <Activity className="w-3.5 h-3.5" /> ACTIVITY
-          </button>
-          <button onClick={() => setTab('settings')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 ${tab === 'settings' ? 'bg-white/10 text-white shadow-lg shadow-black/50' : 'text-white/40 hover:text-white/70'}`}>
-            <User className="w-3.5 h-3.5" /> ACCOUNT
-          </button>
-        </nav>
+        <div data-tauri-drag-region className="flex-1 min-w-4 self-stretch drag-region cursor-default" />
 
-        {/* RIGHT: Profile & Window Controls */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-3 pr-3 border-r border-white/10">
-            <div className="flex flex-col items-end">
-              <span className="text-[10px] font-black text-white uppercase tracking-widest leading-none">{sum ? (sum.displayName || sum.gameName) : 'Offline'}</span>
-              <span className="text-[9px] font-bold text-red-500 uppercase tracking-widest mt-1">{rank?.tier ? `${rank.tier} ${rank.division}` : (sum ? `Niveau ${sum.summonerLevel}` : '')}</span>
-            </div>
-            {sum ? (
-              <img src={`https://ddragon.leagueoflegends.com/cdn/${v}/img/profileicon/${sum.profileIconId}.png`} className="w-8 h-8 rounded-full border border-white/10 shadow-lg" alt="Profile" />
-            ) : (
-              <div className="w-8 h-8 bg-[#111115] rounded-full border border-white/10" />
-            )}
-            <button className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors ml-1">
-              <Menu className="w-4 h-4" />
+        {/* RIGHT: avatar → notifications → window controls */}
+        <div className="flex items-center gap-1.5 shrink-0 no-drag">
+          {activeAvatarUrl ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTab(tab === 'profile' ? 'home' : 'profile');
+              }}
+              className={`rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 cursor-pointer no-drag transition-all ${
+                tab === 'profile' ? 'ring-2 ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.5)]' : ''
+              }`}
+              title="Mon Profil"
+            >
+              <img
+                src={activeAvatarUrl}
+                className="w-7 h-7 rounded-full border border-white/10 shadow-lg object-cover"
+                alt="Profile"
+              />
             </button>
-            <div className="w-px h-4 bg-white/10 mx-1" />
-            <button className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors">
-              <Bell className="w-4 h-4" />
-              <div className="absolute top-2.5 right-2.5 w-1.5 h-1.5 bg-red-500 rounded-full border border-black" />
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTab(tab === 'profile' ? 'home' : 'profile');
+              }}
+              className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[10px] transition-all cursor-pointer no-drag ${
+                tab === 'profile'
+                  ? 'bg-red-600/30 border border-red-500/60 text-white shadow-[0_0_12px_rgba(220,38,38,0.4)]'
+                  : 'bg-white/5 border border-white/10 text-white/80 hover:text-white hover:bg-white/10 hover:border-white/20'
+              }`}
+              title="Mon Profil"
+            >
+              {(user?.email?.[0] || 'C').toUpperCase()}
             </button>
+          )}
+          <div className="relative no-drag">
+            <button
+              type="button"
+              data-notification-trigger="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowNotifications(prev => !prev);
+              }}
+              className={`relative w-7 h-7 flex items-center justify-center rounded transition-colors no-drag ${
+                showNotifications
+                  ? 'bg-white/15 text-white'
+                  : 'hover:bg-white/10 text-white/50 hover:text-white'
+              }`}
+              title="Notifications"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {hasUnread && (
+                <div className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full border border-black animate-pulse" />
+              )}
+            </button>
+
+            <NotificationPanel
+              isOpen={showNotifications}
+              onClose={() => setShowNotifications(false)}
+              notifications={activeNotifications}
+              onDismiss={handleDismissNotif}
+              onMarkAllAsRead={handleMarkAllRead}
+              onClearAll={handleClearAllNotifs}
+            />
           </div>
 
-          {/* Window Controls */}
-          <div className="flex items-center gap-0.5">
-            <button onClick={() => handleWindowCommand('minimize')} className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+          <div className="w-px h-4 bg-white/10 mx-1" />
+
+          <div className="flex items-center gap-0.5 no-drag">
+            <button onClick={() => handleWindowCommand('minimize')} className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/10 text-white/50 hover:text-white transition-colors no-drag" title="Minimize">
               <div className="w-2.5 h-[1.5px] bg-current" />
             </button>
-            <button onClick={() => handleWindowCommand('maximize')} className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+            <button onClick={() => handleWindowCommand('maximize')} className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/10 text-white/50 hover:text-white transition-colors no-drag" title="Maximize">
               <div className="w-2.5 h-2.5 border-[1.5px] border-current" />
             </button>
-            <button onClick={() => handleWindowCommand('close')} title="Fermer l'application" className="group w-7 h-7 flex items-center justify-center rounded hover:bg-red-500 text-white/50 hover:text-white transition-colors">
+            <button onClick={() => handleWindowCommand('close')} title="Close" className="group w-7 h-7 flex items-center justify-center rounded hover:bg-red-500 text-white/50 hover:text-white transition-colors no-drag">
               <svg width="9" height="9" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="group-hover:stroke-white"/>
               </svg>
@@ -236,6 +416,7 @@ function App() {
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide">
             <div className="max-w-[1600px] mx-auto p-8 min-h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-1000">
               {tab === 'home' && <HomeTab />}
+              {tab === 'profile' && <ProfileTab />}
               {tab === 'settings' && <SettingsTab />}
               {tab === 'debug' && <DebugTab />}
             </div>
@@ -295,37 +476,32 @@ function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-8">
-          {rank.tier && rank.tier !== 'UNRANKED' && rank.tier !== 'NA' && rank.tier !== 'NONE' && rank.division !== 'NA' && rank.division !== 'NONE' && (
-            <div className="flex items-center gap-3">
-              <div className="flex flex-col items-end">
-                <div className="text-[10px] font-black text-white/20 tracking-tighter uppercase">Solo / Duo</div>
-                <div className="text-xs font-black text-white/80">{rank.tier} {rank.division} <span className="text-red-500/60 ml-1">{rank.lp} LP</span></div>
+        {isLolEnabled && lolConnected && (
+          <div className="flex items-center gap-8">
+            {rank.tier && rank.tier !== 'UNRANKED' && rank.tier !== 'NA' && rank.tier !== 'NONE' && rank.division !== 'NA' && rank.division !== 'NONE' && (
+              <div className="flex items-center gap-3">
+                <div className="flex flex-col items-end">
+                  <div className="text-[10px] font-black text-white/20 tracking-tighter uppercase">Solo / Duo</div>
+                  <div className="text-xs font-black text-white/80">{rank.tier} {rank.division} <span className="text-red-500/60 ml-1">{rank.lp} LP</span></div>
+                </div>
+                <div className="p-1.5 bg-white/5 rounded-lg border border-white/10">
+                  <ShieldAlert className="w-4 h-4 text-white/40" />
+                </div>
               </div>
-              <div className="p-1.5 bg-white/5 rounded-lg border border-white/10">
-                <ShieldAlert className="w-4 h-4 text-white/40" />
+            )}
+            {rank.tftTier && rank.tftTier !== 'UNRANKED' && rank.tftTier !== 'NA' && rank.tftTier !== 'NONE' && rank.tftDivision !== 'NA' && rank.tftDivision !== 'NONE' && (
+              <div className="flex items-center gap-3 border-l border-white/5 pl-6">
+                <div className="flex flex-col items-end">
+                  <div className="text-[10px] font-black text-white/20 tracking-tighter uppercase">TFT Rank</div>
+                  <div className="text-xs font-black text-white/80">{rank.tftTier} {rank.tftDivision} <span className="text-blue-500/60 ml-1">{rank.tftLp} LP</span></div>
+                </div>
+                <div className="p-1.5 bg-white/5 rounded-lg border border-white/10">
+                  <Activity className="w-4 h-4 text-white/40" />
+                </div>
               </div>
-            </div>
-          )}
-          {rank.tftTier && rank.tftTier !== 'UNRANKED' && rank.tftTier !== 'NA' && rank.tftTier !== 'NONE' && rank.tftDivision !== 'NA' && rank.tftDivision !== 'NONE' && (
-            <div className="flex items-center gap-3 border-l border-white/5 pl-6">
-              <div className="flex flex-col items-end">
-                <div className="text-[10px] font-black text-white/20 tracking-tighter uppercase">TFT Rank</div>
-                <div className="text-xs font-black text-white/80">{rank.tftTier} {rank.tftDivision} <span className="text-blue-500/60 ml-1">{rank.tftLp} LP</span></div>
-              </div>
-              <div className="p-1.5 bg-white/5 rounded-lg border border-white/10">
-                <Activity className="w-4 h-4 text-white/40" />
-              </div>
-            </div>
-          )}
-          <div className="flex items-center gap-3 px-4 py-1.5 bg-white/5 rounded-xl border border-white/10 group hover:border-red-500/30 transition-colors duration-500 cursor-help">
-            <div className="flex flex-col items-end">
-              <div className="text-[10px] font-black text-white/20 tracking-tighter uppercase">Gemini AI</div>
-              <div className="text-[10px] font-bold text-green-500/80 uppercase">Operational</div>
-            </div>
-            <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]" />
+            )}
           </div>
-        </div>
+        )}
       </footer>
 
       {/* Close Configuration Dialog */}
@@ -361,6 +537,14 @@ function App() {
             <p className="text-center text-[9px] text-white/30 uppercase tracking-widest mt-4">Vous pourrez changer ceci dans les paramètres.</p>
           </div>
         </div>
+      )}
+
+      {/* Full-Screen Update Transition Overlay (Style Steam / Discord) */}
+      {updateStatus === 'installing' && (
+        <UpdateOverlay
+          version={availableVersion || appVersion}
+          progress={updateProgress}
+        />
       )}
 
       {/* Onboarding Welcome Tutorial */}

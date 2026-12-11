@@ -6,6 +6,7 @@ import { getChampName } from '../utils/lolDisplay';
 import runesDataJson from '../assets/data/runesData.json';
 import { useAuth } from './AuthContext';
 import { applyAuthSessionUpdate } from '../lib/sessionSync';
+import { getLocalAuthToken } from '../lib/localAuthToken';
 
 interface LCUContextType {
     sum: Summoner | null;
@@ -33,6 +34,22 @@ interface LCUContextType {
     updateProgress: number;
     availableVersion: string | null;
     remoteUpdateAssetUrl: string | null;
+    
+    // Apple Music State
+    appleMusicState: {
+        track_id?: string;
+        track_name?: string;
+        artist_name?: string;
+        album_name?: string;
+        album_art?: string;
+        is_playing?: boolean;
+        progress_ms?: number;
+        duration_ms?: number;
+        volume_percent?: number;
+        cider_connected?: boolean;
+    } | null;
+    appleMusicConnected: boolean;
+    appleMusicCommand: (endpoint: string, params?: any) => void;
     
     // Spotify State
     spotifyState: {
@@ -78,7 +95,7 @@ interface LCUContextType {
     doImport: (build: RuneBuild, index: number) => Promise<void>;
     handleSecondaryClick: (buildIndex: number, runeId: number, slotIndex: number) => void;
     handleShardClick: (buildIndex: number, rIdx: number, shardId: number) => void;
-    checkUpdates: () => Promise<void>;
+    checkUpdates: (silent?: boolean) => Promise<void>;
     installUpdate: (url?: string) => Promise<void>;
     loginSpotify: (clientId: string, clientSecret: string) => Promise<void>;
     spotifyCommand: (endpoint: string) => void;
@@ -121,6 +138,8 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const [simMode, setSimMode] = useState(false);
     const [tab, setTab] = useState('home');
     const [appData, setAppData] = useState<any>(null);
+    const appDataRef = useRef<any>(null);
+    useEffect(() => { appDataRef.current = appData; }, [appData]);
     const { session, loading: authLoading } = useAuth();
 
     // Update State
@@ -133,6 +152,8 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const [lolConnected, setLolConnected] = useState(false);
     const [spotifyConnected, setSpotifyConnected] = useState(false);
     const [spotifyState, setSpotifyState] = useState<any>(null);
+    const [appleMusicConnected, setAppleMusicConnected] = useState(false);
+    const [appleMusicState, setAppleMusicState] = useState<any>(null);
     const [discordConnected, setDiscordConnected] = useState(false);
     const [discordState, setDiscordState] = useState<any>(null);
     const buildsRef = useRef<(RuneBuild | null)[]>([]);
@@ -142,14 +163,21 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const hasFetchedInitialState = useRef<boolean>(false);
     const champsRef = useRef<any[]>([]);
 
+    const lastCheckTime = useRef<number>(0);
+
     // --- UPDATER ---
-    const checkUpdates = async () => {
+    const checkUpdates = async (silent?: boolean | unknown) => {
+        const isSilent = silent === true;
         if (updateStatus === 'installing') return;
-        setUpdateStatus('checking');
+        if (!isSilent) setUpdateStatus('checking');
         try {
             const { getVersion } = await import('@tauri-apps/api/app');
             const currentV = await getVersion();
-            const resp = await fetch('https://api.github.com/repos/Ryan-DPC/Crimsons/releases');
+            const resp = await fetch(`https://api.github.com/repos/Ryan-DPC/Crimsons/releases?t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: { 'Accept': 'application/vnd.github.v3+json' }
+            });
+            lastCheckTime.current = Date.now();
             if (resp.ok) {
                 const data = await resp.json();
                 let highestV = currentV;
@@ -179,18 +207,50 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     setRemoteUpdateAssetUrl(bestUrl);
                     setUpdateStatus('available');
                 } else {
-                    setUpdateStatus('up-to-date');
-                    setTimeout(() => setUpdateStatus('idle'), 4000);
+                    if (!isSilent) {
+                        setUpdateStatus('up-to-date');
+                        setTimeout(() => setUpdateStatus('idle'), 4000);
+                    } else if (updateStatus !== 'available') {
+                        setUpdateStatus('idle');
+                    }
                 }
-            } else { setUpdateStatus('idle'); }
-        } catch { setUpdateStatus('idle'); }
+            } else {
+                if (!isSilent && updateStatus !== 'available') setUpdateStatus('idle');
+            }
+        } catch {
+            if (!isSilent && updateStatus !== 'available') setUpdateStatus('idle');
+        }
     };
 
     useEffect(() => {
-        const init = async () => {
-            await checkUpdates();
+        // 1. Initial check at startup
+        checkUpdates(true);
+
+        // 2. Periodic background check every 3 minutes (180,000 ms)
+        const interval = setInterval(() => {
+            checkUpdates(true);
+        }, 3 * 60 * 1000);
+
+        // 3. Re-check when window regains focus or visibility if at least 60s elapsed
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && Date.now() - lastCheckTime.current > 60 * 1000) {
+                checkUpdates(true);
+            }
         };
-        init();
+        const onFocus = () => {
+            if (Date.now() - lastCheckTime.current > 60 * 1000) {
+                checkUpdates(true);
+            }
+        };
+
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('focus', onFocus);
+
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('focus', onFocus);
+        };
     }, []);
 
     const installUpdate = async (url?: string) => {
@@ -399,7 +459,7 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const data = await invoke<any>('get_app_data');
             setAppData(data);
 
-            const isLolEnabled = data?.plugins?.leagueOfLegends ?? true;
+            const isLolEnabled = data?.plugins?.leagueOfLegends ?? false;
             if (!isLolEnabled) {
                 setSum(null);
                 setGamePhase('None');
@@ -525,13 +585,7 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Le jeton est regenere a chaque demarrage du serveur : on le relit a
         // chaque tentative plutot que de le mettre en cache. Il transite par
         // l'URL, l'API WebSocket des navigateurs interdisant les en-tetes.
-        let token = '';
-        try {
-            token = (await invoke<string | null>('crimson_get_auth_token')) ?? '';
-        } catch {
-            // Serveur pas encore demarre : on tente sans, il acceptera tant que
-            // le mode strict n'est pas actif.
-        }
+        const token = await getLocalAuthToken();
         const url = token
             ? `ws://127.0.0.1:${port}/?token=${encodeURIComponent(token)}`
             : `ws://127.0.0.1:${port}`;
@@ -670,6 +724,12 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     connected: !!msg.discord,
                 }));
             }
+        } else if (msg.type === 'APPLE_MUSIC_STATE') {
+            setAppleMusicState((prev: any) => ({
+                ...(prev || {}),
+                ...msg.data,
+            }));
+            setAppleMusicConnected(!!msg.data?.cider_connected);
         } else if (msg.type === 'SPOTIFY_STATE') {
             setSpotifyState((prev: any) => ({
                 ...(prev || {}),
@@ -682,9 +742,32 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             // Server truth for Hub toggles — merge into appData without wiping other keys.
             setAppData((prev: any) => {
                 const next = { ...(prev || {}) };
+                const plugins = { ...(next.plugins || {}) };
                 if (msg.plugins && typeof msg.plugins === 'object') {
-                    next.plugins = { ...(next.plugins || {}), ...msg.plugins };
+                    Object.assign(plugins, msg.plugins);
                 }
+                // Canonicalize legacy camelCase Apple Music key → snake_case storage key.
+                if (plugins.appleMusic !== undefined && plugins.apple_music === undefined) {
+                    plugins.apple_music = plugins.appleMusic;
+                }
+                delete plugins.appleMusic;
+                // Live enable flags from sidecar (mirror Spotify/Discord/LoL).
+                if (typeof msg.spotify_enabled === 'boolean') plugins.spotify = msg.spotify_enabled;
+                if (typeof msg.discord_enabled === 'boolean') plugins.discord = msg.discord_enabled;
+                if (typeof msg.lol_enabled === 'boolean') plugins.leagueOfLegends = msg.lol_enabled;
+                if (typeof msg.apple_music_enabled === 'boolean') plugins.apple_music = msg.apple_music_enabled;
+                // Avoid a Hub re-render when SYNC_STATE / reconnect echoes the same prefs.
+                const prevPlugins = prev?.plugins || {};
+                const keys = new Set([...Object.keys(prevPlugins), ...Object.keys(plugins)]);
+                let changed = false;
+                for (const k of keys) {
+                    if (prevPlugins[k] !== plugins[k]) {
+                        changed = true;
+                        break;
+                    }
+                }
+                if (!changed) return prev;
+                next.plugins = plugins;
                 return next;
             });
         } else if (msg.type === 'DISCORD_STATE') {
@@ -989,9 +1072,20 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const updateSetting = async (key: string, value: any) => {
-        const d = await invoke<any>('get_app_data');
-        d[key] = value;
-        await invoke('set_app_data', { data: d });
+        let d: any;
+        try {
+            d = await invoke<any>('get_app_data');
+            d[key] = value;
+            await invoke('set_app_data', { data: d });
+        } catch {
+            // Navigateur / Vite sans Tauri : garder l’état en mémoire (+ localStorage pour first launch).
+            d = { ...(appDataRef.current || {}), [key]: value };
+            if (key === 'firstLaunchFinished') {
+                try {
+                    localStorage.setItem('crimsons_first_launch_finished', value ? '1' : '0');
+                } catch { /* ignore */ }
+            }
+        }
         setAppData(d);
         // Keep sidecar AtomicBool / disk in sync for auto-accept.
         if (key === 'autoAccept') {
@@ -1004,7 +1098,7 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const doImport = async (build: RuneBuild, index: number) => {
         if (!build || build.primaryStyleId === 0) return;
-        const isLolEnabled = appData?.plugins?.leagueOfLegends ?? true;
+        const isLolEnabled = appData?.plugins?.leagueOfLegends ?? false;
         if (!isLolEnabled) return;
         setIsImporting(index);
         try {
@@ -1083,6 +1177,13 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await open(authUrl);
     };
 
+    const appleMusicCommand = (endpoint: string, params?: any) => {
+        const ws = socketsRef.current[40510];
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'APPLE_MUSIC_COMMAND', endpoint, ...params }));
+        }
+    };
+
     const spotifyCommand = (endpoint: string, params?: any) => {
         const ws = socketsRef.current[40510];
         if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1106,24 +1207,27 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const togglePlugin = async (plugin: string, enabled: boolean) => {
+        // Canonical storage/WS key for Apple Music is apple_music (legacy UI used appleMusic).
+        const canonical = plugin === 'appleMusic' ? 'apple_music' : plugin;
         const d = await invoke<any>('get_app_data');
         if (!d.plugins) d.plugins = {};
-        d.plugins[plugin] = enabled;
+        d.plugins[canonical] = enabled;
+        if (canonical === 'apple_music') delete d.plugins.appleMusic;
         await invoke('set_app_data', { data: d });
         setAppData(d);
 
         try {
             const ws = socketsRef.current[40510];
             if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ type: 'TOGGLE_PLUGIN', plugin, enabled }));
+                ws.send(JSON.stringify({ type: 'TOGGLE_PLUGIN', plugin: canonical, enabled }));
             } else {
-                let token = await invoke<string | null>('crimson_get_auth_token').catch(() => null);
+                const token = await getLocalAuthToken();
                 const url = token
                     ? `ws://127.0.0.1:40510/?token=${encodeURIComponent(token)}`
                     : 'ws://127.0.0.1:40510/';
                 const tempWs = new WebSocket(url);
                 tempWs.onopen = () => {
-                    tempWs.send(JSON.stringify({ type: 'TOGGLE_PLUGIN', plugin, enabled }));
+                    tempWs.send(JSON.stringify({ type: 'TOGGLE_PLUGIN', plugin: canonical, enabled }));
                     tempWs.close();
                 };
             }
@@ -1137,6 +1241,7 @@ export const LCUProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             sum, lobbyState, lobbyMyTeam, lobbyTheirTeam, radar, gamePhase, rank, hist, champs, runesData: runesDataJson, v, myChamp, enemyMid, isLoadingBuilds, builds, isImporting, appData,
             updateStatus, updateProgress, availableVersion, remoteUpdateAssetUrl, checkUpdates, installUpdate,
             serverConnected, lolConnected,
+            appleMusicState, appleMusicConnected, appleMusicCommand,
             spotifyConnected, spotifyState,
             discordConnected, discordState,
             setTab, toggleSimMode, simMode, tab, toggleAutoBan, toggleAutoPick, updateGeminiKey, updateSetting, doImport, handleSecondaryClick, handleShardClick,
