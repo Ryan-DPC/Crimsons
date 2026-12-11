@@ -248,7 +248,7 @@ pub async fn process_streamdeck_event(value: serde_json::Value, spotify: Arc<Spo
             }
             "com.laoy.streamdock.spotify.previous" => {
                 let s = spotify.clone();
-                tokio::spawn(async move { let _ = s.handle_command("prev", None).await; });
+                tokio::spawn(async move { let _ = s.handle_command("previous", None).await; });
             }
             "com.laoy.streamdock.spotify.shuffle" => {
                 let s = spotify.clone();
