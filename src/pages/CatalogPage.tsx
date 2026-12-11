@@ -2,6 +2,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { fetchCatalog } from '../api/catalog'
 import { StoreFooter, StoreHeader, PageShell } from '../components/StoreChrome'
 import {
+  DESKTOP_VERSION,
   DIRECT_DOWNLOAD_URL,
   HARDWARE_LABEL,
   HARDWARE_ORDER,
@@ -69,7 +70,7 @@ export default function CatalogPage() {
             <div className="download-info">
               <div className="download-title">Télécharger Crimsons pour Windows</div>
               <div className="download-specs">
-                Version 3.1.6 · Windows 10/11 (64-bit) · Installateur officiel
+                Version {DESKTOP_VERSION} · Windows 10/11 (64-bit) · Installateur officiel
               </div>
             </div>
           </div>

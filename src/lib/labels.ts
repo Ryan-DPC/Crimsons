@@ -48,5 +48,7 @@ export const DEFAULT_HARDWARE: PluginHardware = {
   elgato: false,
 }
 
-export const DIRECT_DOWNLOAD_URL =
-  'https://github.com/Ryan-DPC/Crimsons/releases/download/v3.1.6/CRIMSONS_3.1.6_x64-setup.exe'
+// Keep in sync with the latest published desktop release.
+export const DESKTOP_VERSION = '3.1.14'
+
+export const DIRECT_DOWNLOAD_URL = `https://github.com/Ryan-DPC/Crimsons/releases/download/v${DESKTOP_VERSION}/CRIMSONS_${DESKTOP_VERSION}_x64-setup.exe`
