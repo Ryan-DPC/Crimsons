@@ -14,8 +14,10 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",
+    "pg": "^8.23.1",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "stripe": "^23.3.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -6,6 +6,12 @@ export function matchPluginPath(pathname: string): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+/** Match the Stripe Checkout return pages `/billing/success` and `/billing/cancel`. */
+export function matchBillingPath(pathname: string): 'success' | 'cancel' | null {
+  const match = pathname.match(/^\/billing\/(success|cancel)\/?$/)
+  return match ? (match[1] as 'success' | 'cancel') : null
+}
+
 export function pluginPath(slug: string): string {
   return `/plugins/${encodeURIComponent(slug)}`
 }
