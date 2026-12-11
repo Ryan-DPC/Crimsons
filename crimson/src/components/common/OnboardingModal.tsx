@@ -3,7 +3,7 @@ import {
     Sparkles, Key, Music, MessageSquare, 
     ArrowRight, Check, Compass, ShieldCheck, Activity
 } from 'lucide-react';
-import logoRed from '../../assets/logos/logo_red_transparent.png';
+import brandMark from '../../assets/brand/crimsons-mark.svg';
 
 interface OnboardingModalProps {
     onClose: () => void;
@@ -108,7 +108,7 @@ export default function OnboardingModal({
                 {step === 1 && (
                     <div className="flex flex-col items-center text-center py-6 animate-in fade-in duration-500">
                         <div className="relative w-24 h-24 flex items-center justify-center rounded-full border border-white/10 overflow-hidden bg-black/40 mb-8 shadow-inner animate-pulse">
-                            <img src={logoRed} className="w-full h-full object-cover scale-[1.35]" alt="CRIMSONS" />
+                            <img src={brandMark} className="w-full h-full object-contain p-4" alt="CRIMSONS" />
                         </div>
                         <h2 className="text-3xl font-black tracking-[0.1em] text-white uppercase mb-4">Bienvenue sur <span className="text-red-600">Crimsons</span></h2>
                         <p className="text-sm text-white/50 max-w-md leading-relaxed mb-10 uppercase tracking-wide font-medium">

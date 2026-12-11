@@ -1,5 +1,5 @@
 import { RefreshCw, CheckCircle2 } from 'lucide-react';
-import logoMark from '../../assets/logos/logo_mark_only.png';
+import brandMark from '../../assets/brand/crimsons-mark.svg';
 
 interface UpdateOverlayProps {
   version: string;
@@ -18,7 +18,7 @@ export default function UpdateOverlay({ version, progress }: UpdateOverlayProps)
         {/* Animated Brand Mark */}
         <div className="relative mb-8">
           <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-red-600/20 to-black/60 border border-red-500/30 flex items-center justify-center shadow-[0_0_50px_rgba(220,38,38,0.3)]">
-            <img src={logoMark} alt="CRIMSONS" className="w-12 h-12 object-contain" />
+            <img src={brandMark} alt="CRIMSONS" className="w-12 h-12 object-contain" />
           </div>
           <div className="absolute -bottom-1 -right-1 p-1.5 rounded-full bg-red-600 border-2 border-[#050508] text-white">
             {isFinalizing ? (
