@@ -39,7 +39,7 @@ All routes answer `503 payments_disabled` until the configuration is complete (s
    `customer.subscription.created|updated|deleted|paused|resumed`, `invoice.paid`,
    `invoice.payment_failed`. Copy its `whsec_…`.
 4. Enable the customer portal (Settings → Billing → Customer portal).
-5. Fill `.env` on the server (`STRIPE_*`, `DATABASE_URL`, `JWT_SECRET` identical to the auth backend),
+5. Fill `.env` on the server (`STRIPE_*`; `DATABASE_URL` and `JWT_SECRET` are shared with `lib/crimsons-auth`),
    set `PAYMENTS_ENABLED=true`, recreate the container.
 
 Local testing: `stripe listen --forward-to localhost:3000/api/billing/webhook`, then card `4242 4242 4242 4242`.

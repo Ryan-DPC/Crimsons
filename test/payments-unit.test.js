@@ -75,3 +75,18 @@ describe('billing config', () => {
     assert.equal(planFromPriceId('price_x', { premium_monthly: 'price_m' }), null);
   });
 });
+
+describe('billing and auth token compatibility', () => {
+  it('accepts tokens signed by the Crimsons auth backend', async () => {
+    const previous = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = SECRET;
+    try {
+      const { signJwt } = await import('../lib/crimsons-auth/auth.js');
+      const token = signJwt({ sub: 'user-1', email: 'a@test.ch' });
+      assert.equal(verifyAccessToken(token, { secret: SECRET, issuer: ISSUER })?.sub, 'user-1');
+    } finally {
+      if (previous === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = previous;
+    }
+  });
+});
