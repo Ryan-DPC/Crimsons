@@ -1,4 +1,4 @@
-import logoUrl from '../../assets/logo.png'
+import brandMark from '../../assets/brand/crimsons-mark.svg'
 
 interface HeaderProps {
     tab: string;
@@ -13,7 +13,7 @@ const Header = ({ tab, setTab, simMode, setSimMode }: HeaderProps) => {
             <div className="flex items-center gap-6">
                 <div className="flex items-center gap-3">
                     <div className="w-7 h-7 flex items-center justify-center">
-                        <img src={logoUrl} alt="Logo" className="w-full h-full object-contain filter drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
+                        <img src={brandMark} alt="CRIMSONS" className="w-full h-full object-contain filter drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
                     </div>
                     <h1 className="text-lg font-bold tracking-[0.2em] text-neutral-100 uppercase leading-none">CRIMSONS</h1>
                 </div>

@@ -13,8 +13,7 @@ import DebugTab from './components/debug/DebugTab';
 import UpdateOverlay from './components/common/UpdateOverlay';
 import { useAuth } from './contexts/AuthContext';
 import LoginScreen from './components/auth/LoginScreen';
-import logoRed from './assets/logos/logo_red_transparent.png';
-import logoMark from './assets/logos/logo_mark_only.png';
+import brandMark from './assets/brand/crimsons-mark.svg';
 import OnboardingModal from './components/common/OnboardingModal';
 import TitlebarMenus from './components/common/TitlebarMenus';
 import NotificationPanel, { type NotificationItem } from './components/common/NotificationPanel';
@@ -268,7 +267,7 @@ function App() {
 
         <div className="relative group mt-8">
           <div className="relative w-16 h-16 flex items-center justify-center rounded-full border border-white/10 overflow-hidden animate-bounce">
-            <img src={logoRed} className="w-full h-full object-cover scale-[1.3]" alt="CRIMSONS" />
+            <img src={brandMark} className="w-full h-full object-contain p-2" alt="CRIMSONS" />
           </div>
         </div>
         <p className="mt-8 text-white/30 text-[10px] font-black uppercase tracking-widest animate-pulse">Connexion aux serveurs...</p>
@@ -293,7 +292,7 @@ function App() {
             title="Hub"
           >
             <div className="relative w-7 h-7 flex items-center justify-center rounded-full border border-white/10 overflow-hidden bg-black/20">
-              <img src={logoMark} className="w-full h-full object-contain p-0.5" alt="CRIMSONS" />
+              <img src={brandMark} className="w-full h-full object-contain p-0.5" alt="CRIMSONS" />
             </div>
           </button>
           <div className="w-px h-4 bg-white/10 mx-0.5" />

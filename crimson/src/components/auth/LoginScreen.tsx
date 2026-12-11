@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured, SUPABASE_URL } from '../../lib/supabase';
 import { Loader2, AlertCircle, ArrowLeft, KeyRound, MailCheck, ShieldCheck } from 'lucide-react';
-import logoRed from '../../assets/logos/logo_red_transparent.png';
+import brandMark from '../../assets/brand/crimsons-mark.svg';
 
 /** Traduit les erreurs brutes supabase/fetch en messages actionnables. */
 function formatLoginError(err: unknown): string {
@@ -222,7 +222,7 @@ const LoginScreen = () => {
                     <div className="flex flex-col items-center mb-8">
                         <div className="relative group mb-5">
                             <div className="relative w-18 h-18 rounded-full border border-white/10 flex items-center justify-center overflow-hidden bg-black/20 shadow-[0_0_30px_rgba(220,38,38,0.2)]">
-                                <img src={logoRed} className="w-full h-full object-cover scale-[1.3]" alt="CRIMSONS" />
+                                <img src={brandMark} className="w-full h-full object-contain p-2.5" alt="CRIMSONS" />
                             </div>
                         </div>
                         <h1 className="text-3xl font-black tracking-[0.2em] text-white uppercase text-center font-mono">CRIMSONS</h1>
