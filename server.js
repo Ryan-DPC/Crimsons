@@ -24,7 +24,7 @@ const MIME_TYPES = {
 };
 
 // Direct installer release URL for Crimsons Windows x64
-const DIRECT_DOWNLOAD_URL = 'https://github.com/Ryan-DPC/Crimsons/releases/download/v3.1.6/CRIMSONS_3.1.6_x64-setup.exe';
+const DIRECT_DOWNLOAD_URL = 'https://github.com/Ryan-DPC/Crimsons/releases/download/v3.1.14/CRIMSONS_3.1.14_x64-setup.exe';
 
 function getCatalog() {
   return JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));

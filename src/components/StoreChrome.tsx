@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { navigate } from '../lib/routing'
+import { DIRECT_DOWNLOAD_URL } from '../lib/labels'
 
 export function StoreHeader({ compact = false }: { compact?: boolean }) {
   return (
@@ -32,7 +33,7 @@ export function StoreFooter({ version }: { version?: number }) {
           <strong>CRIMSONS STORE</strong> · Conçu par Chin0Studio
         </div>
         <div className="footer-links">
-          <a href="https://github.com/Ryan-DPC/Crimsons/releases/download/v3.1.6/CRIMSONS_3.1.6_x64-setup.exe" className="footer-link">
+          <a href={DIRECT_DOWNLOAD_URL} className="footer-link">
             Télécharger Crimsons
           </a>
           <span className="footer-sep">·</span>
