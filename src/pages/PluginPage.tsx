@@ -51,7 +51,7 @@ export default function PluginPage({ slug }: { slug: string }) {
 
   return (
     <PageShell>
-      <header className="hero hero-detail">
+      <header className="detail-header">
         <StoreHeader compact />
 
         <nav className="breadcrumb" aria-label="Fil d’Ariane">
