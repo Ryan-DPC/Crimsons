@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHoopsLiveObsHandler } from './lib/hoopslive-obs/routes.js';
 import { createCrimsonsAuthHandler } from './lib/crimsons-auth/routes.js';
+import { createBillingHandler } from './lib/payments/routes.js';
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
@@ -33,6 +34,7 @@ function getCatalog() {
 
 const hoopsliveObs = createHoopsLiveObsHandler();
 const crimsonsAuth = createCrimsonsAuthHandler();
+const billing = createBillingHandler();
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -51,6 +53,9 @@ const server = http.createServer(async (req, res) => {
 
   // Crimsons desktop app authentication (Supabase-compatible API) — before SPA fallback
   if (await crimsonsAuth.handle(req, res, url)) return;
+
+  // Stripe billing (checkout, portal, status, webhook). Reads the raw body itself.
+  if (await billing.handle(req, res, url)) return;
 
   // Direct download route for Crimsons App installer
   if (pathname === '/download' || pathname === '/api/download' || pathname === '/api/download/crimsons' || pathname === '/download/crimsons') {
