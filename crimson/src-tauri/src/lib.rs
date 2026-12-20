@@ -2,6 +2,7 @@ use tauri::Manager;
 use lcu_commands::{lcu, storage, db, SidecarChild};
 
 mod commands;
+mod window_geometry;
 
 /// Copy missing files from a legacy AppData folder into the canonical one.
 /// Skips destinations that already exist so current data.json / auth.token win.
@@ -42,9 +43,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main_window") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
+                window_geometry::show_main_window(&window);
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -135,12 +134,7 @@ pub fn run() {
       
       // Restore window geometry (label must match tauri.conf.json)
       if let Some(window) = app.get_webview_window("main_window") {
-          if let (Some(x), Some(y)) = (data.window_x, data.window_y) {
-              let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
-          }
-          if let (Some(width), Some(height)) = (data.window_width, data.window_height) {
-              let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize { width, height }));
-          }
+          window_geometry::restore_geometry(&window, &data);
           
           if is_autostart {
               let _ = window.hide();
@@ -170,9 +164,7 @@ pub fn run() {
             }
             "show" => {
                 if let Some(window) = app.get_webview_window("main_window") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
+                    window_geometry::show_main_window(&window);
                     let _ = notify_server_resource_mode(false);
                 }
             }
@@ -182,9 +174,7 @@ pub fn run() {
             if let tauri::tray::TrayIconEvent::Click { button: tauri::tray::MouseButton::Left, .. } = event {
                 let app = tray.app_handle();
                 if let Some(window) = app.get_webview_window("main_window") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
+                    window_geometry::show_main_window(&window);
                     let _ = notify_server_resource_mode(false);
                 }
             }
@@ -219,18 +209,10 @@ pub fn run() {
                 let _ = notify_server_resource_mode(!focused);
             }
             tauri::WindowEvent::Resized(size) => {
-                let handle = window.app_handle();
-                let mut data = storage::load_data(handle);
-                data.window_width = Some(size.width);
-                data.window_height = Some(size.height);
-                storage::save_data(handle, &data);
+                window_geometry::persist_size(window, size);
             }
-            tauri::WindowEvent::Moved(pos) => {
-                let handle = window.app_handle();
-                let mut data = storage::load_data(handle);
-                data.window_x = Some(pos.x);
-                data.window_y = Some(pos.y);
-                storage::save_data(handle, &data);
+            tauri::WindowEvent::Moved(position) => {
+                window_geometry::persist_position(window, position);
             }
             _ => {}
         }
