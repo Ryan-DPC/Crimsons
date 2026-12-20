@@ -655,6 +655,106 @@ impl AppleMusicService {
             .await
     }
 
+    /// First track object of a `/api/v2/queue?offset=N&limit=1` response.
+    fn first_queue_track(raw: &serde_json::Value) -> Option<serde_json::Value> {
+        let data = raw.get("data").unwrap_or(raw);
+        let item = data.get("items")?.as_array()?.first()?;
+        Some(item.get("track").unwrap_or(item).clone())
+    }
+
+    /// Re-queues the next entry and jumps onto it.
+    ///
+    /// Cider 4.1 drops ~650 ms of audio ~3 s into a track reached through
+    /// `playback/next` (8/8), a jump to the already-queued entry (4/9) or
+    /// `queue/add-next` (4/6). Removing the entry, re-adding it with
+    /// `queue/add {position:"next"}` and jumping to it measured 0/22.
+    async fn requeue_and_jump(
+        client: &CiderClient,
+        next_index: &mut Option<u64>,
+    ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+        let head = client.get_json("/api/v2/queue/position").await?;
+        let head = head.get("data").unwrap_or(&head);
+        let (position, total) = match (
+            head.get("position").and_then(|v| v.as_u64()),
+            head.get("total").and_then(|v| v.as_u64()),
+        ) {
+            (Some(p), Some(t)) => (p, t),
+            _ => return Ok(false),
+        };
+        if position + 1 >= total {
+            return Ok(false);
+        }
+        let index = position + 1;
+        *next_index = Some(index);
+        let item_path = format!("/api/v2/queue?offset={}&limit=1", index);
+
+        let track = Self::first_queue_track(&client.get_json(&item_path).await?);
+        let ident = track.as_ref().and_then(|t| {
+            let id = t.get("id").and_then(|v| v.as_str())?;
+            let kind = t.get("type").and_then(|v| v.as_str())?;
+            Some((id.to_string(), kind.to_string()))
+        });
+        if let Some((id, kind)) = ident {
+            client
+                .delete_json(&format!("/api/v2/queue/items/{}", index))
+                .await?;
+            client
+                .post_json_once(
+                    "/api/v2/queue/add",
+                    Some(json!({ "items": [{ "id": id, "type": kind }], "position": "next" })),
+                )
+                .await?;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            for _ in 0..25 {
+                let current = client
+                    .get_json(&item_path)
+                    .await
+                    .ok()
+                    .and_then(|raw| Self::first_queue_track(&raw));
+                if current
+                    .as_ref()
+                    .and_then(|t| t.get("id").and_then(|v| v.as_str()))
+                    == Some(id.as_str())
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        }
+        client
+            .post_json_once("/api/v2/queue/jump", Some(json!({ "index": index })))
+            .await?;
+        Ok(true)
+    }
+
+    /// Skip to the next track, falling back to a plain jump then `playback/next`.
+    async fn skip_next(
+        &self,
+        client: &CiderClient,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let mut next_index: Option<u64> = None;
+        match Self::requeue_and_jump(client, &mut next_index).await {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!("[APPLE_MUSIC] skip_next re-queue path failed: {}", e);
+                if let Some(index) = next_index {
+                    if client
+                        .post_json("/api/v2/queue/jump", Some(json!({ "index": index })))
+                        .await
+                        .is_ok()
+                    {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        if client.post_json("/api/v2/playback/next", None).await.is_err() {
+            client.post_json("/api/v1/playback/next", None).await?;
+        }
+        Ok(())
+    }
+
     pub async fn handle_command(
         &self,
         endpoint: &str,
@@ -681,9 +781,7 @@ impl AppleMusicService {
                 self.smart_play_pause(&client).await?;
             }
             "next" => {
-                if client.post_json("/api/v2/playback/next", None).await.is_err() {
-                    client.post_json("/api/v1/playback/next", None).await?;
-                }
+                self.skip_next(&client).await?;
             }
             "previous" | "prev" => {
                 let force = params
@@ -774,9 +872,7 @@ impl AppleMusicService {
                     })
                     .unwrap_or(1);
                 if ticks > 0 {
-                    if client.post_json("/api/v2/playback/next", None).await.is_err() {
-                        client.post_json("/api/v1/playback/next", None).await?;
-                    }
+                    self.skip_next(&client).await?;
                 } else {
                     if client.post_json("/api/v2/playback/previous", None).await.is_err() {
                         client.post_json("/api/v1/playback/previous", None).await?;

@@ -784,6 +784,63 @@ const ciderAPI = {
     },
 
     
+    /**
+     * Skip to the next track without the Cider 4.1 audio dropout.
+     * Measured (~650 ms of silence ~3 s into the new track):
+     *   playback/next ................................................ 8/8 dropouts
+     *   jump to the existing (partially preloaded) next entry ......... 4/9
+     *   remove + queue/add-next + jump ................................ 4/6
+     *   remove + queue/add {position:"next"} + jump ................... 0/22  <- used here
+     * Falls back to a plain jump, then to /playback/next, so the key never stays dead.
+     */
+    async skipNext() {
+        let nextIndex = -1;
+        const getJson = async (path) => {
+            const resp = await this.request(path, "GET", null, { allowWake: false, retries: 0 });
+            if (!resp || !resp.ok) throw new Error("GET " + path + " -> " + (resp && resp.status));
+            const body = await resp.json();
+            return (body && body.data) || body || {};
+        };
+        const firstTrack = (queue) => {
+            const item = queue && Array.isArray(queue.items) && queue.items[0];
+            return item ? (item.track || item) : null;
+        };
+        try {
+            const head = await getJson("/api/v2/queue/position");
+            if (typeof head.position === "number" && typeof head.total === "number" && head.position + 1 < head.total) {
+                nextIndex = head.position + 1;
+                const track = firstTrack(await getJson("/api/v2/queue?offset=" + nextIndex + "&limit=1"));
+                if (track && track.id && track.type) {
+                    const del = await this.request("/api/v2/queue/items/" + nextIndex, "DELETE", null, { retries: 0 });
+                    if (!del || !del.ok) throw new Error("DELETE queue item -> " + (del && del.status));
+                    const add = await this.request("/api/v2/queue/add", "POST",
+                        { items: [{ id: track.id, type: track.type }], position: "next" }, { retries: 0 });
+                    if (!add || !add.ok) throw new Error("queue/add -> " + (add && add.status));
+                    await sleepMs(300);
+                    for (let i = 0; i < 25; i++) {
+                        const current = firstTrack(await getJson("/api/v2/queue?offset=" + nextIndex + "&limit=1"));
+                        if (current && current.id === track.id) break;
+                        await sleepMs(100);
+                    }
+                }
+                const jump = await this.request("/api/v2/queue/jump", "POST", { index: nextIndex }, { retries: 0 });
+                if (jump && jump.ok) {
+                    amLog.info("skipNext re-queued jump ok", { index: nextIndex });
+                    return;
+                }
+                throw new Error("queue/jump -> " + (jump && jump.status));
+            }
+        } catch (err) {
+            amLog.warn("skipNext re-queue path failed", String(err));
+            if (nextIndex >= 0) {
+                const jump = await this.request("/api/v2/queue/jump", "POST", { index: nextIndex });
+                if (jump && jump.ok) return;
+            }
+        }
+        amLog.warn("skipNext fallback playback/next");
+        await this.request("/api/v1/playback/next");
+    },
+
     async fetchNextTrack() {
         try {
             const q = await this.fetchQueue();
@@ -1051,7 +1108,7 @@ const ciderAPI = {
                 await this.request("/api/v1/playback/previous");
                 break;
             case "next":
-                await this.request("/api/v1/playback/next");
+                await this.skipNext();
                 break;
             case "volumeup": {
                 const cur = this.cachedState ? (this.cachedState.volume_percent / 100) : 0.5;
@@ -1085,7 +1142,7 @@ const ciderAPI = {
             case "skip": {
                 const ticks = payload.ticks || 0;
                 if (ticks > 0) {
-                    await this.request("/api/v1/playback/next");
+                    await this.skipNext();
                 } else if (ticks < 0) {
                     await this.request("/api/v1/playback/previous");
                 }
